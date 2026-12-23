@@ -1,5 +1,5 @@
 {
-	"name": "obsidian-photo-gallery",
+	"name": "photo-gallery",
 	"version": "1.0.0",
 	"description": "Browse vault folders as a configurable photo gallery.",
 	"main": "main.js",
