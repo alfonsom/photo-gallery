@@ -2,8 +2,6 @@
 
 Browse a vault folder as a photo gallery. The gallery can show the image files in that folder, nested folders, and photos that the folder's notes embed or link to.
 
-<a href='https://ko-fi.com/L3X02CZDI5' target='_blank'><img height='36' style='border:0px;height:36px;' src='https://storage.ko-fi.com/cdn/kofi6.png?v=6' border='0' alt='Buy Me a Coffee at ko-fi.com' /></a>
-
 ## Use
 
 1. Right-click a folder in the file explorer and choose **Show folder photos**.
@@ -35,3 +33,7 @@ This plugin makes no network requests and collects no data. It only reads notes 
 ## License
 
 MIT
+
+## Support
+
+<a href='https://ko-fi.com/L3X02CZDI5' target='_blank'><img height='36' style='border:0px;height:36px;' src='https://storage.ko-fi.com/cdn/kofi6.png?v=6' border='0' alt='Buy Me a Coffee at ko-fi.com' /></a>
