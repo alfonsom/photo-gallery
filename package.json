@@ -1,0 +1,26 @@
+{
+	"name": "obsidian-photo-gallery",
+	"version": "1.0.0",
+	"description": "Browse vault folders as a configurable photo gallery.",
+	"main": "main.js",
+	"type": "module",
+	"scripts": {
+		"dev": "node esbuild.config.mjs",
+		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+		"version": "node version-bump.mjs"
+	},
+	"keywords": [
+		"obsidian",
+		"plugin",
+		"gallery",
+		"photos"
+	],
+	"author": "alfonsom",
+	"license": "MIT",
+	"devDependencies": {
+		"@types/node": "^22.15.17",
+		"esbuild": "0.25.5",
+		"obsidian": "latest",
+		"typescript": "^5.8.3"
+	}
+}
