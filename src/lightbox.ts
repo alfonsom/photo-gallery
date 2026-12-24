@@ -1,4 +1,4 @@
-import { Notice, Platform, TFile, type App } from "obsidian";
+import { Notice, Platform, TFile, setIcon, type App } from "obsidian";
 import { t } from "./i18n";
 import type { GalleryItem } from "./types";
 
@@ -19,6 +19,13 @@ interface PointerPoint {
 	y: number;
 }
 
+const CHROME_SELECTORS = [
+	".view-header",
+	".mobile-navbar",
+	".workspace-tab-header-container",
+	".status-bar",
+];
+
 export class Lightbox {
 	private readonly options: LightboxOptions;
 	private overlay: HTMLElement | null = null;
@@ -30,7 +37,9 @@ export class Lightbox {
 	private playBtn: HTMLButtonElement | null = null;
 	private moreMenu: HTMLElement | null = null;
 	private detailsBtn: HTMLButtonElement | null = null;
+	private openBtn: HTMLButtonElement | null = null;
 	private stageEl: HTMLElement | null = null;
+	private topEl: HTMLElement | null = null;
 	private index: number;
 	private scale = 1;
 	private panX = 0;
@@ -47,6 +56,7 @@ export class Lightbox {
 	private wheelHandler: ((event: WheelEvent) => void) | null = null;
 	private resizeHandler: (() => void) | null = null;
 	private readonly pointers = new Map<number, PointerPoint>();
+	private readonly hiddenChrome: Array<{ el: HTMLElement; display: string }> = [];
 	private pinchStartDist = 0;
 	private pinchStartScale = 1;
 	private gestureStartX = 0;
@@ -65,23 +75,25 @@ export class Lightbox {
 		this.overlay = overlay;
 		overlay.setAttr("tabindex", "-1");
 		document.body.addClass("pg-viewer-open");
+		this.hideChrome();
 		this.syncCompact();
 
 		const top = overlay.createDiv({ cls: "pg-viewer-top" });
-		this.toolButton(top, "×", t("close"), () => this.close(), "pg-viewer-btn pg-viewer-close");
+		this.topEl = top;
+		this.iconButton(top, "x", t("close"), () => this.close(), "pg-viewer-btn pg-viewer-close");
 		this.counterEl = top.createDiv({ cls: "pg-viewer-counter" });
 		const actions = top.createDiv({ cls: "pg-viewer-actions" });
 		this.toolButton(actions, "−", t("zoomOut"), () => this.nudgeZoom(1 / 1.25), "pg-viewer-btn pg-viewer-desktop");
 		this.toolButton(actions, "+", t("zoomIn"), () => this.nudgeZoom(1.25), "pg-viewer-btn pg-viewer-desktop");
 		this.toolButton(actions, "⤢", t("fitWindow"), () => this.resetView(), "pg-viewer-btn pg-viewer-desktop");
 		this.toolButton(actions, "1:1", t("actualSize"), () => this.showActualSize(), "pg-viewer-btn pg-viewer-desktop");
-		this.detailsBtn = this.toolButton(actions, "ⓘ", t("metadata"), () => this.toggleDetails(), "pg-viewer-btn pg-viewer-mobile");
-		this.playBtn = this.toolButton(actions, "▶", t("play"), () => this.toggleSlideshow());
+		this.detailsBtn = this.iconButton(actions, "info", t("metadata"), () => this.toggleDetails(), "pg-viewer-btn pg-viewer-mobile");
+		this.playBtn = this.iconButton(actions, "play", t("play"), () => this.toggleSlideshow());
 		this.toolButton(actions, "⧉", t("copyEmbed"), () => {
 			void this.copyEmbed();
 		}, "pg-viewer-btn pg-viewer-desktop");
 		this.toolButton(actions, "↗", t("openFile"), () => this.openCurrentFile(), "pg-viewer-btn pg-viewer-desktop");
-		this.toolButton(actions, "⋯", t("more"), () => this.toggleMore(), "pg-viewer-btn pg-viewer-mobile");
+		this.iconButton(actions, "ellipsis", t("more"), () => this.toggleMore(), "pg-viewer-btn pg-viewer-mobile");
 		this.toolButton(actions, "×", t("close"), () => this.close(), "pg-viewer-btn pg-viewer-desktop");
 
 		this.moreMenu = overlay.createDiv({ cls: "pg-viewer-more" });
@@ -95,19 +107,20 @@ export class Lightbox {
 		this.moreItem(this.moreMenu, t("openFile"), () => this.openCurrentFile());
 
 		const body = overlay.createDiv({ cls: "pg-viewer-body" });
-		this.toolButton(body, "‹", t("prev"), () => this.move(-1), "pg-viewer-nav pg-viewer-prev");
+		this.iconButton(body, "chevron-left", t("prev"), () => this.move(-1), "pg-viewer-nav pg-viewer-prev");
 		const stage = body.createDiv({ cls: "pg-viewer-stage" });
 		this.stageEl = stage;
 		this.photoEl = stage.createEl("img", { cls: "pg-viewer-image" });
 		this.photoEl.draggable = false;
+		this.openBtn = this.iconButton(stage, "arrow-up-right", t("viewOriginal"), () => this.openCurrentFile(), "pg-viewer-open");
 		this.bindStage(stage);
-		this.toolButton(body, "›", t("next"), () => this.move(1), "pg-viewer-nav pg-viewer-next");
+		this.iconButton(body, "chevron-right", t("next"), () => this.move(1), "pg-viewer-nav pg-viewer-next");
 
 		const side = overlay.createDiv({ cls: "pg-viewer-side" });
 		this.sideEl = side;
 		const sideHead = side.createDiv({ cls: "pg-viewer-side-head" });
 		sideHead.createDiv({ cls: "pg-viewer-side-title", text: t("metadata") });
-		this.toolButton(sideHead, "×", t("close"), () => this.setDetailsOpen(false), "pg-viewer-btn pg-viewer-mobile");
+		this.iconButton(sideHead, "x", t("close"), () => this.setDetailsOpen(false), "pg-viewer-btn pg-viewer-mobile");
 		this.detailsEl = side.createDiv({ cls: "pg-viewer-details" });
 
 		this.stripEl = overlay.createDiv({ cls: "pg-viewer-strip" });
@@ -115,7 +128,10 @@ export class Lightbox {
 
 		this.keyHandler = (event: KeyboardEvent) => this.onKey(event);
 		this.wheelHandler = (event: WheelEvent) => this.onWheel(event);
-		this.resizeHandler = () => this.syncCompact();
+		this.resizeHandler = () => {
+			this.syncCompact();
+			this.fitPhoto();
+		};
 		document.addEventListener("keydown", this.keyHandler);
 		window.addEventListener("resize", this.resizeHandler);
 		overlay.addEventListener("wheel", this.wheelHandler, { passive: false });
@@ -127,6 +143,7 @@ export class Lightbox {
 			}
 		});
 
+		this.paintPlayButton();
 		this.showCurrent();
 		overlay.focus();
 		if (this.options.startSlideshow) this.startSlideshow();
@@ -137,6 +154,7 @@ export class Lightbox {
 		if (this.keyHandler) document.removeEventListener("keydown", this.keyHandler);
 		if (this.resizeHandler) window.removeEventListener("resize", this.resizeHandler);
 		document.body.removeClass("pg-viewer-open");
+		this.restoreChrome();
 		this.overlay?.remove();
 		this.overlay = null;
 		this.photoEl = null;
@@ -147,7 +165,9 @@ export class Lightbox {
 		this.playBtn = null;
 		this.moreMenu = null;
 		this.detailsBtn = null;
+		this.openBtn = null;
 		this.stageEl = null;
+		this.topEl = null;
 		this.keyHandler = null;
 		this.wheelHandler = null;
 		this.resizeHandler = null;
@@ -159,14 +179,43 @@ export class Lightbox {
 	}
 
 	private syncCompact(): void {
-		this.overlay?.toggleClass("is-compact", this.compact());
-		if (!this.compact()) {
+		const compact = this.compact();
+		this.overlay?.toggleClass("is-compact", compact);
+		this.placeCounter(compact);
+		this.paintPlayButton();
+		if (!compact) {
 			this.setDetailsOpen(true);
 			this.setMoreOpen(false);
+			this.clearPhotoFit();
 		} else if (!this.detailsOpen) {
 			this.setDetailsOpen(false);
 		}
 		this.refreshCounter();
+	}
+
+	private placeCounter(compact: boolean): void {
+		if (!this.counterEl || !this.overlay || !this.topEl || !this.stripEl) return;
+		if (compact) this.overlay.insertBefore(this.counterEl, this.stripEl);
+		else this.topEl.insertBefore(this.counterEl, this.topEl.querySelector(".pg-viewer-actions"));
+	}
+
+	private hideChrome(): void {
+		this.restoreChrome();
+		for (const selector of CHROME_SELECTORS) {
+			document.querySelectorAll(selector).forEach((node) => {
+				if (!(node instanceof HTMLElement)) return;
+				this.hiddenChrome.push({ el: node, display: node.style.display });
+				node.style.setProperty("display", "none", "important");
+			});
+		}
+	}
+
+	private restoreChrome(): void {
+		for (const item of this.hiddenChrome) {
+			if (item.display) item.el.style.display = item.display;
+			else item.el.style.removeProperty("display");
+		}
+		this.hiddenChrome.length = 0;
 	}
 
 	private current(): GalleryItem | null {
@@ -179,10 +228,14 @@ export class Lightbox {
 		this.resetView();
 		this.photoEl.src = this.options.app.vault.getResourcePath(item.file);
 		this.photoEl.alt = item.file.name;
-		this.photoEl.onload = () => this.drawDetails();
+		this.photoEl.onload = () => {
+			this.fitPhoto();
+			this.drawDetails();
+		};
 		this.refreshCounter();
 		this.drawDetails();
 		this.markStrip();
+		this.fitPhoto();
 	}
 
 	private refreshCounter(): void {
@@ -191,6 +244,58 @@ export class Lightbox {
 		const count = `${this.index + 1} / ${this.options.items.length}`;
 		this.counterEl.setText(this.compact() ? count : `${count}  ·  ${item.file.name}`);
 		this.counterEl.setAttr("title", item.file.name);
+	}
+
+	private fitPhoto(): void {
+		const img = this.photoEl;
+		const overlay = this.overlay;
+		if (!img || !overlay || !this.compact()) {
+			this.clearPhotoFit();
+			return;
+		}
+		const width = img.naturalWidth;
+		const height = img.naturalHeight;
+		if (!width || !height) return;
+
+		const landscape = width >= height;
+		overlay.toggleClass("is-landscape", landscape);
+		overlay.toggleClass("is-portrait", !landscape);
+
+		const reserved = this.reservedHeight();
+		const available = Math.max(160, window.innerHeight - reserved);
+		if (landscape) {
+			img.style.width = "100%";
+			img.style.height = "auto";
+			img.style.maxWidth = "100%";
+			img.style.maxHeight = `${available}px`;
+			return;
+		}
+
+		const portraitCap = Math.min(window.innerHeight * (2 / 3), available);
+		img.style.width = "auto";
+		img.style.height = "auto";
+		img.style.maxWidth = "100%";
+		img.style.maxHeight = `${portraitCap}px`;
+	}
+
+	private reservedHeight(): number {
+		const top = this.topEl?.getBoundingClientRect().height ?? 60;
+		const counter = this.counterEl?.getBoundingClientRect().height ?? 28;
+		const strip = this.stripEl?.getBoundingClientRect().height ?? 68;
+		const styles = getComputedStyle(document.documentElement);
+		const safeTop = Number.parseFloat(styles.getPropertyValue("--safe-area-inset-top")) || 0;
+		const safeBottom = Number.parseFloat(styles.getPropertyValue("--safe-area-inset-bottom")) || 0;
+		return top + counter + strip + safeTop + safeBottom + 16;
+	}
+
+	private clearPhotoFit(): void {
+		this.overlay?.removeClass("is-landscape");
+		this.overlay?.removeClass("is-portrait");
+		if (!this.photoEl) return;
+		this.photoEl.style.width = "";
+		this.photoEl.style.height = "";
+		this.photoEl.style.maxWidth = "";
+		this.photoEl.style.maxHeight = "";
 	}
 
 	private drawDetails(): void {
@@ -311,6 +416,7 @@ export class Lightbox {
 	}
 
 	private onPointerDown(event: PointerEvent): void {
+		if (event.target instanceof Element && event.target.closest(".pg-viewer-open")) return;
 		if (event.pointerType === "mouse" && event.button !== 0) return;
 		this.stageEl?.setPointerCapture(event.pointerId);
 		this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -455,9 +561,7 @@ export class Lightbox {
 	private startSlideshow(): void {
 		this.stopSlideshow();
 		this.playing = true;
-		this.playBtn?.setText("❚❚");
-		this.playBtn?.setAttr("aria-label", t("pause"));
-		this.playBtn?.setAttr("title", t("pause"));
+		this.paintPlayButton();
 		this.slideshowTimer = window.setInterval(() => this.move(1), this.options.slideshowInterval * 1000);
 	}
 
@@ -467,9 +571,20 @@ export class Lightbox {
 			window.clearInterval(this.slideshowTimer);
 			this.slideshowTimer = null;
 		}
-		this.playBtn?.setText("▶");
-		this.playBtn?.setAttr("aria-label", t("play"));
-		this.playBtn?.setAttr("title", t("play"));
+		this.paintPlayButton();
+	}
+
+	private paintPlayButton(): void {
+		if (!this.playBtn) return;
+		const label = this.playing ? t("pause") : t("play");
+		this.playBtn.setAttr("aria-label", label);
+		this.playBtn.setAttr("title", label);
+		if (this.compact()) {
+			this.playBtn.empty();
+			setIcon(this.playBtn, this.playing ? "pause" : "play");
+			return;
+		}
+		this.playBtn.setText(this.playing ? "❚❚" : "▶");
 	}
 
 	private async copyEmbed(): Promise<void> {
@@ -497,6 +612,23 @@ export class Lightbox {
 			onClick();
 			if (label !== t("zoomIn") && label !== t("zoomOut")) this.setMoreOpen(false);
 		});
+	}
+
+	private iconButton(
+		parent: HTMLElement,
+		icon: string,
+		title: string,
+		onClick: () => void,
+		cls = "pg-viewer-btn",
+	): HTMLButtonElement {
+		const button = parent.createEl("button", { cls, attr: { type: "button", title, "aria-label": title } });
+		setIcon(button, icon);
+		button.addEventListener("click", (event) => {
+			event.preventDefault();
+			event.stopPropagation();
+			onClick();
+		});
+		return button;
 	}
 
 	private toolButton(

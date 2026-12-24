@@ -49,6 +49,7 @@ export type StringKey =
 	| "play"
 	| "pause"
 	| "more"
+	| "viewOriginal"
 	| "metadata"
 	| "path"
 	| "fileSize"
@@ -136,6 +137,7 @@ const EN: Table = {
 	play: "Play",
 	pause: "Pause",
 	more: "More",
+	viewOriginal: "Open original in Obsidian",
 	metadata: "Details",
 	path: "Path",
 	fileSize: "File size",
@@ -222,6 +224,7 @@ const ES: Table = {
 	play: "Reproducir",
 	pause: "Pausa",
 	more: "Más",
+	viewOriginal: "Abrir el original en Obsidian",
 	metadata: "Detalles",
 	path: "Ruta",
 	fileSize: "Tamaño del archivo",
