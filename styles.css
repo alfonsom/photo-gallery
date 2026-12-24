@@ -207,7 +207,7 @@ body.pg-viewer-open .status-bar {
 
 .pg-viewer-btn,
 .pg-viewer-nav,
-.pg-viewer-open {
+.pg-viewer-original {
 	border: 0;
 	border-radius: 8px;
 	background: rgba(255, 255, 255, 0.1);
@@ -219,13 +219,13 @@ body.pg-viewer-open .status-bar {
 
 .pg-viewer-btn svg,
 .pg-viewer-nav svg,
-.pg-viewer-open svg {
+.pg-viewer-original svg {
 	width: 18px;
 	height: 18px;
 	stroke-width: 1.75;
 }
 
-.pg-viewer-open {
+.pg-viewer-original {
 	display: none;
 }
 
@@ -505,7 +505,7 @@ body.is-phone .pg-hide-captions .pg-tile img {
 
 .pg-viewer.is-compact .pg-viewer-btn,
 .pg-viewer.is-compact .pg-viewer-nav,
-.pg-viewer.is-compact .pg-viewer-open {
+.pg-viewer.is-compact .pg-viewer-original {
 	min-width: 44px;
 	min-height: 44px;
 	padding: 0;
@@ -515,7 +515,7 @@ body.is-phone .pg-hide-captions .pg-tile img {
 
 .pg-viewer.is-compact .pg-viewer-btn svg,
 .pg-viewer.is-compact .pg-viewer-nav svg,
-.pg-viewer.is-compact .pg-viewer-open svg {
+.pg-viewer.is-compact .pg-viewer-original svg {
 	width: 20px;
 	height: 20px;
 }
@@ -540,7 +540,7 @@ body.is-phone .pg-hide-captions .pg-tile img {
 	flex: 0 0 auto;
 }
 
-.pg-viewer.is-compact .pg-viewer-open {
+.pg-viewer.is-compact .pg-viewer-original {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;

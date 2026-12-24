@@ -1,7 +1,7 @@
 {
 	"id": "photo-gallery",
 	"name": "Photo Gallery",
-	"version": "1.0.2-beta.2",
+	"version": "1.0.2-beta.3",
 	"minAppVersion": "1.8.7",
 	"description": "Browse a folder as a photo gallery, with adjustable thumbnails, search, grouping, and a fullscreen viewer.",
 	"author": "alfonsom",

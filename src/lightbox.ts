@@ -112,7 +112,7 @@ export class Lightbox {
 		this.stageEl = stage;
 		this.photoEl = stage.createEl("img", { cls: "pg-viewer-image" });
 		this.photoEl.draggable = false;
-		this.openBtn = this.iconButton(stage, "arrow-up-right", t("viewOriginal"), () => this.openCurrentFile(), "pg-viewer-open");
+		this.openBtn = this.iconButton(stage, "arrow-up-right", t("viewOriginal"), () => this.openCurrentFile(), "pg-viewer-original");
 		this.bindStage(stage);
 		this.iconButton(body, "chevron-right", t("next"), () => this.move(1), "pg-viewer-nav pg-viewer-next");
 
@@ -143,6 +143,7 @@ export class Lightbox {
 			}
 		});
 
+		this.syncCompact();
 		this.paintPlayButton();
 		this.showCurrent();
 		overlay.focus();
@@ -416,7 +417,7 @@ export class Lightbox {
 	}
 
 	private onPointerDown(event: PointerEvent): void {
-		if (event.target instanceof Element && event.target.closest(".pg-viewer-open")) return;
+		if (event.target instanceof Element && event.target.closest(".pg-viewer-original")) return;
 		if (event.pointerType === "mouse" && event.button !== 0) return;
 		this.stageEl?.setPointerCapture(event.pointerId);
 		this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
