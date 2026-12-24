@@ -155,6 +155,17 @@ body.pg-viewer-open {
 	overflow: hidden;
 }
 
+body.pg-viewer-open.is-mobile .view-header,
+body.pg-viewer-open.is-mobile .mobile-navbar,
+body.pg-viewer-open.is-phone .view-header,
+body.pg-viewer-open.is-phone .mobile-navbar,
+body.pg-viewer-open.is-tablet .view-header,
+body.pg-viewer-open.is-tablet .mobile-navbar,
+body.pg-viewer-open .workspace-tab-header-container {
+	display: none !important;
+	pointer-events: none !important;
+}
+
 .pg-viewer {
 	position: fixed;
 	inset: 0;
@@ -513,6 +524,18 @@ body.is-phone .pg-hide-captions .pg-tile img {
 .pg-viewer.is-compact .pg-viewer-thumb {
 	height: 52px;
 	max-width: 72px;
+}
+
+.pg-viewer.is-compact .pg-viewer-image {
+	width: 100%;
+	height: 100%;
+	max-width: 100%;
+	max-height: 100%;
+	object-fit: contain;
+}
+
+.pg-viewer.is-compact .pg-viewer-nav {
+	opacity: 0.88;
 }
 
 @media (max-height: 500px) {
