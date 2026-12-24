@@ -1,6 +1,6 @@
 {
 	"name": "photo-gallery",
-	"version": "1.0.0",
+	"version": "1.0.1",
 	"description": "Browse vault folders as a configurable photo gallery.",
 	"main": "main.js",
 	"type": "module",

@@ -48,6 +48,7 @@ export type StringKey =
 	| "actualSize"
 	| "play"
 	| "pause"
+	| "more"
 	| "metadata"
 	| "path"
 	| "fileSize"
@@ -134,6 +135,7 @@ const EN: Table = {
 	actualSize: "Actual size",
 	play: "Play",
 	pause: "Pause",
+	more: "More",
 	metadata: "Details",
 	path: "Path",
 	fileSize: "File size",
@@ -219,6 +221,7 @@ const ES: Table = {
 	actualSize: "Tamaño real",
 	play: "Reproducir",
 	pause: "Pausa",
+	more: "Más",
 	metadata: "Detalles",
 	path: "Ruta",
 	fileSize: "Tamaño del archivo",

@@ -1,4 +1,4 @@
-import { Notice, TFile, type App } from "obsidian";
+import { Notice, Platform, TFile, type App } from "obsidian";
 import { t } from "./i18n";
 import type { GalleryItem } from "./types";
 
@@ -14,14 +14,23 @@ export interface LightboxOptions {
 	onOpenFile: (file: TFile) => void;
 }
 
+interface PointerPoint {
+	x: number;
+	y: number;
+}
+
 export class Lightbox {
 	private readonly options: LightboxOptions;
 	private overlay: HTMLElement | null = null;
 	private photoEl: HTMLImageElement | null = null;
 	private detailsEl: HTMLElement | null = null;
+	private sideEl: HTMLElement | null = null;
 	private stripEl: HTMLElement | null = null;
 	private counterEl: HTMLElement | null = null;
 	private playBtn: HTMLButtonElement | null = null;
+	private moreMenu: HTMLElement | null = null;
+	private detailsBtn: HTMLButtonElement | null = null;
+	private stageEl: HTMLElement | null = null;
 	private index: number;
 	private scale = 1;
 	private panX = 0;
@@ -33,10 +42,17 @@ export class Lightbox {
 	private panOriginY = 0;
 	private slideshowTimer: number | null = null;
 	private playing = false;
+	private detailsOpen = false;
 	private keyHandler: ((event: KeyboardEvent) => void) | null = null;
 	private wheelHandler: ((event: WheelEvent) => void) | null = null;
-	private moveHandler: ((event: MouseEvent) => void) | null = null;
-	private upHandler: (() => void) | null = null;
+	private resizeHandler: (() => void) | null = null;
+	private readonly pointers = new Map<number, PointerPoint>();
+	private pinchStartDist = 0;
+	private pinchStartScale = 1;
+	private gestureStartX = 0;
+	private gestureStartY = 0;
+	private gestureMoved = false;
+	private lastTapAt = 0;
 
 	constructor(options: LightboxOptions) {
 		this.options = options;
@@ -48,31 +64,50 @@ export class Lightbox {
 		const overlay = document.body.createDiv({ cls: "pg-viewer" });
 		this.overlay = overlay;
 		overlay.setAttr("tabindex", "-1");
+		document.body.addClass("pg-viewer-open");
+		this.syncCompact();
 
 		const top = overlay.createDiv({ cls: "pg-viewer-top" });
+		this.toolButton(top, "×", t("close"), () => this.close(), "pg-viewer-btn pg-viewer-close");
 		this.counterEl = top.createDiv({ cls: "pg-viewer-counter" });
 		const actions = top.createDiv({ cls: "pg-viewer-actions" });
-		this.toolButton(actions, "−", t("zoomOut"), () => this.nudgeZoom(1 / 1.25));
-		this.toolButton(actions, "+", t("zoomIn"), () => this.nudgeZoom(1.25));
-		this.toolButton(actions, "⤢", t("fitWindow"), () => this.resetView());
-		this.toolButton(actions, "1:1", t("actualSize"), () => this.showActualSize());
+		this.toolButton(actions, "−", t("zoomOut"), () => this.nudgeZoom(1 / 1.25), "pg-viewer-btn pg-viewer-desktop");
+		this.toolButton(actions, "+", t("zoomIn"), () => this.nudgeZoom(1.25), "pg-viewer-btn pg-viewer-desktop");
+		this.toolButton(actions, "⤢", t("fitWindow"), () => this.resetView(), "pg-viewer-btn pg-viewer-desktop");
+		this.toolButton(actions, "1:1", t("actualSize"), () => this.showActualSize(), "pg-viewer-btn pg-viewer-desktop");
+		this.detailsBtn = this.toolButton(actions, "ⓘ", t("metadata"), () => this.toggleDetails(), "pg-viewer-btn pg-viewer-mobile");
 		this.playBtn = this.toolButton(actions, "▶", t("play"), () => this.toggleSlideshow());
 		this.toolButton(actions, "⧉", t("copyEmbed"), () => {
 			void this.copyEmbed();
+		}, "pg-viewer-btn pg-viewer-desktop");
+		this.toolButton(actions, "↗", t("openFile"), () => this.openCurrentFile(), "pg-viewer-btn pg-viewer-desktop");
+		this.toolButton(actions, "⋯", t("more"), () => this.toggleMore(), "pg-viewer-btn pg-viewer-mobile");
+		this.toolButton(actions, "×", t("close"), () => this.close(), "pg-viewer-btn pg-viewer-desktop");
+
+		this.moreMenu = overlay.createDiv({ cls: "pg-viewer-more" });
+		this.moreItem(this.moreMenu, t("zoomIn"), () => this.nudgeZoom(1.25));
+		this.moreItem(this.moreMenu, t("zoomOut"), () => this.nudgeZoom(1 / 1.25));
+		this.moreItem(this.moreMenu, t("fitWindow"), () => this.resetView());
+		this.moreItem(this.moreMenu, t("actualSize"), () => this.showActualSize());
+		this.moreItem(this.moreMenu, t("copyEmbed"), () => {
+			void this.copyEmbed();
 		});
-		this.toolButton(actions, "↗", t("openFile"), () => this.openCurrentFile());
-		this.toolButton(actions, "×", t("close"), () => this.close());
+		this.moreItem(this.moreMenu, t("openFile"), () => this.openCurrentFile());
 
 		const body = overlay.createDiv({ cls: "pg-viewer-body" });
 		this.toolButton(body, "‹", t("prev"), () => this.move(-1), "pg-viewer-nav pg-viewer-prev");
 		const stage = body.createDiv({ cls: "pg-viewer-stage" });
+		this.stageEl = stage;
 		this.photoEl = stage.createEl("img", { cls: "pg-viewer-image" });
 		this.photoEl.draggable = false;
 		this.bindStage(stage);
 		this.toolButton(body, "›", t("next"), () => this.move(1), "pg-viewer-nav pg-viewer-next");
 
 		const side = overlay.createDiv({ cls: "pg-viewer-side" });
-		side.createDiv({ cls: "pg-viewer-side-title", text: t("metadata") });
+		this.sideEl = side;
+		const sideHead = side.createDiv({ cls: "pg-viewer-side-head" });
+		sideHead.createDiv({ cls: "pg-viewer-side-title", text: t("metadata") });
+		this.toolButton(sideHead, "×", t("close"), () => this.setDetailsOpen(false), "pg-viewer-btn pg-viewer-mobile");
 		this.detailsEl = side.createDiv({ cls: "pg-viewer-details" });
 
 		this.stripEl = overlay.createDiv({ cls: "pg-viewer-strip" });
@@ -80,10 +115,16 @@ export class Lightbox {
 
 		this.keyHandler = (event: KeyboardEvent) => this.onKey(event);
 		this.wheelHandler = (event: WheelEvent) => this.onWheel(event);
+		this.resizeHandler = () => this.syncCompact();
 		document.addEventListener("keydown", this.keyHandler);
+		window.addEventListener("resize", this.resizeHandler);
 		overlay.addEventListener("wheel", this.wheelHandler, { passive: false });
 		overlay.addEventListener("click", (event) => {
 			if (event.target === overlay) this.close();
+			if (this.moreMenu && event.target instanceof Node && !this.moreMenu.contains(event.target)) {
+				const moreBtn = overlay.querySelector(".pg-viewer-mobile[aria-label='" + t("more") + "']");
+				if (event.target !== moreBtn) this.setMoreOpen(false);
+			}
 		});
 
 		this.showCurrent();
@@ -94,19 +135,38 @@ export class Lightbox {
 	close(): void {
 		this.stopSlideshow();
 		if (this.keyHandler) document.removeEventListener("keydown", this.keyHandler);
-		if (this.moveHandler) window.removeEventListener("mousemove", this.moveHandler);
-		if (this.upHandler) window.removeEventListener("mouseup", this.upHandler);
+		if (this.resizeHandler) window.removeEventListener("resize", this.resizeHandler);
+		document.body.removeClass("pg-viewer-open");
 		this.overlay?.remove();
 		this.overlay = null;
 		this.photoEl = null;
 		this.detailsEl = null;
+		this.sideEl = null;
 		this.stripEl = null;
 		this.counterEl = null;
 		this.playBtn = null;
+		this.moreMenu = null;
+		this.detailsBtn = null;
+		this.stageEl = null;
 		this.keyHandler = null;
 		this.wheelHandler = null;
-		this.moveHandler = null;
-		this.upHandler = null;
+		this.resizeHandler = null;
+		this.pointers.clear();
+	}
+
+	private compact(): boolean {
+		return Platform.isPhone || window.innerWidth <= 800;
+	}
+
+	private syncCompact(): void {
+		this.overlay?.toggleClass("is-compact", this.compact());
+		if (!this.compact()) {
+			this.setDetailsOpen(true);
+			this.setMoreOpen(false);
+		} else if (!this.detailsOpen) {
+			this.setDetailsOpen(false);
+		}
+		this.refreshCounter();
 	}
 
 	private current(): GalleryItem | null {
@@ -120,11 +180,17 @@ export class Lightbox {
 		this.photoEl.src = this.options.app.vault.getResourcePath(item.file);
 		this.photoEl.alt = item.file.name;
 		this.photoEl.onload = () => this.drawDetails();
-		if (this.counterEl) {
-			this.counterEl.setText(`${this.index + 1} / ${this.options.items.length}  ·  ${item.file.name}`);
-		}
+		this.refreshCounter();
 		this.drawDetails();
 		this.markStrip();
+	}
+
+	private refreshCounter(): void {
+		const item = this.current();
+		if (!item || !this.counterEl) return;
+		const count = `${this.index + 1} / ${this.options.items.length}`;
+		this.counterEl.setText(this.compact() ? count : `${count}  ·  ${item.file.name}`);
+		this.counterEl.setAttr("title", item.file.name);
 	}
 
 	private drawDetails(): void {
@@ -237,31 +303,119 @@ export class Lightbox {
 	}
 
 	private bindStage(stage: HTMLElement): void {
-		stage.addEventListener("mousedown", (event) => {
-			if (event.button !== 0) return;
-			this.dragging = true;
-			this.dragOriginX = event.clientX;
-			this.dragOriginY = event.clientY;
-			this.panOriginX = this.panX;
-			this.panOriginY = this.panY;
-			stage.addClass("is-dragging");
-		});
-		this.moveHandler = (event: MouseEvent) => {
-			if (!this.dragging) return;
+		stage.addEventListener("pointerdown", (event) => this.onPointerDown(event));
+		stage.addEventListener("pointermove", (event) => this.onPointerMove(event));
+		stage.addEventListener("pointerup", (event) => this.onPointerUp(event));
+		stage.addEventListener("pointercancel", (event) => this.onPointerUp(event));
+		stage.addEventListener("dblclick", () => this.toggleZoom());
+	}
+
+	private onPointerDown(event: PointerEvent): void {
+		if (event.pointerType === "mouse" && event.button !== 0) return;
+		this.stageEl?.setPointerCapture(event.pointerId);
+		this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+		this.gestureMoved = false;
+		if (this.pointers.size === 2) {
+			this.pinchStartDist = this.pointerDistance();
+			this.pinchStartScale = this.scale;
+			this.dragging = false;
+			return;
+		}
+		this.dragging = true;
+		this.dragOriginX = event.clientX;
+		this.dragOriginY = event.clientY;
+		this.panOriginX = this.panX;
+		this.panOriginY = this.panY;
+		this.gestureStartX = event.clientX;
+		this.gestureStartY = event.clientY;
+		this.stageEl?.addClass("is-dragging");
+	}
+
+	private onPointerMove(event: PointerEvent): void {
+		if (!this.pointers.has(event.pointerId)) return;
+		this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+		if (this.pointers.size >= 2) {
+			const dist = this.pointerDistance();
+			if (this.pinchStartDist > 0) {
+				this.scale = Math.min(8, Math.max(0.25, this.pinchStartScale * (dist / this.pinchStartDist)));
+				this.applyTransform();
+			}
+			this.gestureMoved = true;
+			return;
+		}
+		if (!this.dragging) return;
+		const dx = event.clientX - this.gestureStartX;
+		const dy = event.clientY - this.gestureStartY;
+		if (Math.hypot(dx, dy) > 8) this.gestureMoved = true;
+		if (this.scale > 1.01) {
 			this.panX = this.panOriginX + (event.clientX - this.dragOriginX);
 			this.panY = this.panOriginY + (event.clientY - this.dragOriginY);
 			this.applyTransform();
-		};
-		this.upHandler = () => {
-			this.dragging = false;
-			stage.removeClass("is-dragging");
-		};
-		window.addEventListener("mousemove", this.moveHandler);
-		window.addEventListener("mouseup", this.upHandler);
-		stage.addEventListener("dblclick", () => {
-			if (this.scale > 1.01) this.resetView();
-			else this.showActualSize();
-		});
+		}
+	}
+
+	private onPointerUp(event: PointerEvent): void {
+		const start = this.pointers.get(event.pointerId);
+		this.pointers.delete(event.pointerId);
+		if (this.pointers.size < 2) this.pinchStartDist = 0;
+		if (this.pointers.size > 0) return;
+
+		this.dragging = false;
+		this.stageEl?.removeClass("is-dragging");
+		if (!start) return;
+
+		const dx = event.clientX - this.gestureStartX;
+		const dy = event.clientY - this.gestureStartY;
+		if (this.scale <= 1.01 && Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+			this.move(dx < 0 ? 1 : -1);
+			return;
+		}
+		if (this.compact() && this.scale <= 1.01 && dy > 90 && Math.abs(dy) > Math.abs(dx) * 1.2) {
+			this.close();
+			return;
+		}
+		if (!this.gestureMoved && event.pointerType !== "mouse") {
+			const now = Date.now();
+			if (now - this.lastTapAt < 280) {
+				this.toggleZoom();
+				this.lastTapAt = 0;
+			} else {
+				this.lastTapAt = now;
+			}
+		}
+	}
+
+	private pointerDistance(): number {
+		const points = [...this.pointers.values()];
+		const first = points[0];
+		const second = points[1];
+		if (!first || !second) return 0;
+		return Math.hypot(first.x - second.x, first.y - second.y);
+	}
+
+	private toggleZoom(): void {
+		if (this.scale > 1.01) this.resetView();
+		else this.showActualSize();
+	}
+
+	private toggleDetails(): void {
+		this.setDetailsOpen(!this.detailsOpen);
+	}
+
+	private setDetailsOpen(open: boolean): void {
+		this.detailsOpen = open;
+		this.overlay?.toggleClass("is-details-open", open);
+		this.detailsBtn?.toggleClass("is-active", open);
+		if (open) this.setMoreOpen(false);
+	}
+
+	private toggleMore(): void {
+		this.setMoreOpen(!this.overlay?.hasClass("is-more-open"));
+	}
+
+	private setMoreOpen(open: boolean): void {
+		this.overlay?.toggleClass("is-more-open", open);
+		if (open) this.setDetailsOpen(false);
 	}
 
 	private onWheel(event: WheelEvent): void {
@@ -325,6 +479,7 @@ export class Lightbox {
 		const embed = link.startsWith("!") ? link : `!${link}`;
 		await navigator.clipboard.writeText(embed);
 		new Notice(t("copied"));
+		this.setMoreOpen(false);
 	}
 
 	private openCurrentFile(): void {
@@ -332,6 +487,16 @@ export class Lightbox {
 		if (!item) return;
 		this.close();
 		this.options.onOpenFile(item.file);
+	}
+
+	private moreItem(parent: HTMLElement, label: string, onClick: () => void): void {
+		const button = parent.createEl("button", { cls: "pg-viewer-more-item", text: label, attr: { type: "button" } });
+		button.addEventListener("click", (event) => {
+			event.preventDefault();
+			event.stopPropagation();
+			onClick();
+			if (label !== t("zoomIn") && label !== t("zoomOut")) this.setMoreOpen(false);
+		});
 	}
 
 	private toolButton(
