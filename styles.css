@@ -208,21 +208,29 @@ body.pg-viewer-open .status-bar {
 .pg-viewer-btn,
 .pg-viewer-nav,
 .pg-viewer-original {
+	--icon-size: var(--icon-l, 18px);
+	--icon-stroke: var(--icon-m-stroke-width, 2px);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
 	border: 0;
-	border-radius: 8px;
+	border-radius: var(--clickable-icon-radius, 8px);
 	background: rgba(255, 255, 255, 0.1);
 	color: inherit;
 	cursor: pointer;
 	padding: 6px 10px;
 	font-size: 14px;
+	box-shadow: none;
 }
 
 .pg-viewer-btn svg,
 .pg-viewer-nav svg,
 .pg-viewer-original svg {
-	width: 18px;
-	height: 18px;
-	stroke-width: 1.75;
+	width: var(--icon-size);
+	height: var(--icon-size);
+	stroke-width: var(--icon-stroke);
+	stroke-linecap: round;
+	stroke-linejoin: round;
 }
 
 .pg-viewer-original {
@@ -486,6 +494,13 @@ body.is-phone .pg-hide-captions .pg-tile img {
 
 .pg-viewer.is-compact .pg-viewer-actions {
 	margin-left: 0;
+	flex-wrap: nowrap;
+	gap: 0;
+	height: var(--view-header-height, 52px);
+	border-radius: var(--view-header-action-radius, 999px);
+	corner-shape: var(--view-header-action-corner-shape, round);
+	background: rgba(255, 255, 255, 0.14);
+	overflow: hidden;
 }
 
 .pg-viewer.is-compact .pg-viewer-close,
@@ -499,25 +514,44 @@ body.is-phone .pg-hide-captions .pg-tile img {
 	display: none;
 }
 
-.pg-viewer.is-compact .pg-viewer-actions {
-	flex-wrap: nowrap;
-}
-
 .pg-viewer.is-compact .pg-viewer-btn,
 .pg-viewer.is-compact .pg-viewer-nav,
 .pg-viewer.is-compact .pg-viewer-original {
-	min-width: 44px;
-	min-height: 44px;
+	--icon-size: var(--icon-l, 18px);
+	--icon-stroke: var(--icon-m-stroke-width, 2px);
+	width: var(--view-header-height, 52px);
+	height: var(--view-header-height, 52px);
+	min-width: var(--view-header-height, 52px);
+	min-height: var(--view-header-height, 52px);
 	padding: 0;
-	border-radius: 12px;
+	border-radius: var(--view-header-action-radius, 999px);
+	corner-shape: var(--view-header-action-corner-shape, round);
 	background: rgba(255, 255, 255, 0.14);
+}
+
+.pg-viewer.is-compact .pg-viewer-close,
+.pg-viewer.is-compact .pg-viewer-nav,
+.pg-viewer.is-compact .pg-viewer-original,
+.pg-viewer.is-compact .pg-viewer-side-head .pg-viewer-btn {
+	border-radius: 50%;
+}
+
+.pg-viewer.is-compact .pg-viewer-actions .pg-viewer-btn {
+	border-radius: 0;
+	background: transparent;
+}
+
+.pg-viewer.is-compact .pg-viewer-actions .pg-viewer-btn:hover,
+.pg-viewer.is-compact .pg-viewer-actions .pg-viewer-btn.is-active {
+	background: rgba(255, 255, 255, 0.12);
 }
 
 .pg-viewer.is-compact .pg-viewer-btn svg,
 .pg-viewer.is-compact .pg-viewer-nav svg,
 .pg-viewer.is-compact .pg-viewer-original svg {
-	width: 20px;
-	height: 20px;
+	width: var(--icon-size);
+	height: var(--icon-size);
+	stroke-width: var(--icon-stroke);
 }
 
 .pg-viewer.is-compact .pg-viewer-counter {
@@ -549,15 +583,14 @@ body.is-phone .pg-hide-captions .pg-tile img {
 	top: 50%;
 	transform: translate(-50%, -50%);
 	z-index: 3;
-	width: 48px;
-	height: 48px;
-	border-radius: 999px;
+	width: var(--view-header-height, 52px);
+	height: var(--view-header-height, 52px);
+	border-radius: 50%;
 	background: rgba(20, 20, 22, 0.55);
 	backdrop-filter: blur(10px);
 }
 
 .pg-viewer.is-compact .pg-viewer-nav {
-	font-size: 26px;
 	background: rgba(0, 0, 0, 0.38);
 }
 

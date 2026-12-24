@@ -622,7 +622,10 @@ export class Lightbox {
 		onClick: () => void,
 		cls = "pg-viewer-btn",
 	): HTMLButtonElement {
-		const button = parent.createEl("button", { cls, attr: { type: "button", title, "aria-label": title } });
+		const button = parent.createEl("button", {
+			cls: `${cls} clickable-icon`,
+			attr: { type: "button", title, "aria-label": title },
+		});
 		setIcon(button, icon);
 		button.addEventListener("click", (event) => {
 			event.preventDefault();
