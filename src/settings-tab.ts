@@ -1,4 +1,4 @@
-import { App, PluginSettingTab, Setting, requireApiVersion, type SettingDefinitionItem } from "obsidian";
+import { App, PluginSettingTab, Setting, type SettingDefinitionItem } from "obsidian";
 import { t } from "./i18n";
 import type PhotoGalleryPlugin from "./main";
 import { clampThumb } from "./settings";
@@ -147,7 +147,6 @@ export class PhotoGallerySettingTab extends PluginSettingTab {
 				break;
 		}
 		await this.plugin.saveSettings();
-		if (key === "language" && requireApiVersion("1.13.0")) this.update();
 	}
 
 	display(): void {
