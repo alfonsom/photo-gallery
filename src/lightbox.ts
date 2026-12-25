@@ -29,6 +29,7 @@ const CHROME_SELECTORS = [
 export class Lightbox {
 	private readonly options: LightboxOptions;
 	private overlay: HTMLElement | null = null;
+	private ownerDoc: Document | null = null;
 	private photoEl: HTMLImageElement | null = null;
 	private detailsEl: HTMLElement | null = null;
 	private sideEl: HTMLElement | null = null;
@@ -56,7 +57,7 @@ export class Lightbox {
 	private wheelHandler: ((event: WheelEvent) => void) | null = null;
 	private resizeHandler: (() => void) | null = null;
 	private readonly pointers = new Map<number, PointerPoint>();
-	private readonly hiddenChrome: Array<{ el: HTMLElement; display: string }> = [];
+	private readonly hiddenChrome: HTMLElement[] = [];
 	private pinchStartDist = 0;
 	private pinchStartScale = 1;
 	private gestureStartX = 0;
@@ -71,10 +72,12 @@ export class Lightbox {
 
 	open(): void {
 		if (this.overlay) return;
-		const overlay = document.body.createDiv({ cls: "pg-viewer" });
+		const doc = activeDocument;
+		this.ownerDoc = doc;
+		const overlay = doc.body.createDiv({ cls: "pg-viewer" });
 		this.overlay = overlay;
 		overlay.setAttr("tabindex", "-1");
-		document.body.addClass("pg-viewer-open");
+		doc.body.addClass("pg-viewer-open");
 		this.hideChrome();
 		this.syncCompact();
 
@@ -132,12 +135,13 @@ export class Lightbox {
 			this.syncCompact();
 			this.fitPhoto();
 		};
-		document.addEventListener("keydown", this.keyHandler);
+		doc.addEventListener("keydown", this.keyHandler);
 		window.addEventListener("resize", this.resizeHandler);
 		overlay.addEventListener("wheel", this.wheelHandler, { passive: false });
 		overlay.addEventListener("click", (event) => {
 			if (event.target === overlay) this.close();
-			if (this.moreMenu && event.target instanceof Node && !this.moreMenu.contains(event.target)) {
+			const target = event.target as Node | null;
+			if (this.moreMenu && target?.instanceOf(Node) && !this.moreMenu.contains(target)) {
 				const moreBtn = overlay.querySelector(".pg-viewer-mobile[aria-label='" + t("more") + "']");
 				if (event.target !== moreBtn) this.setMoreOpen(false);
 			}
@@ -152,12 +156,14 @@ export class Lightbox {
 
 	close(): void {
 		this.stopSlideshow();
-		if (this.keyHandler) document.removeEventListener("keydown", this.keyHandler);
+		const doc = this.ownerDoc ?? activeDocument;
+		if (this.keyHandler) doc.removeEventListener("keydown", this.keyHandler);
 		if (this.resizeHandler) window.removeEventListener("resize", this.resizeHandler);
-		document.body.removeClass("pg-viewer-open");
+		doc.body.removeClass("pg-viewer-open");
 		this.restoreChrome();
 		this.overlay?.remove();
 		this.overlay = null;
+		this.ownerDoc = null;
 		this.photoEl = null;
 		this.detailsEl = null;
 		this.sideEl = null;
@@ -203,19 +209,16 @@ export class Lightbox {
 	private hideChrome(): void {
 		this.restoreChrome();
 		for (const selector of CHROME_SELECTORS) {
-			document.querySelectorAll(selector).forEach((node) => {
-				if (!(node instanceof HTMLElement)) return;
-				this.hiddenChrome.push({ el: node, display: node.style.display });
-				node.style.setProperty("display", "none", "important");
+			(this.ownerDoc ?? activeDocument).querySelectorAll(selector).forEach((node) => {
+				if (!node.instanceOf(HTMLElement)) return;
+				node.addClass("pg-chrome-hidden");
+				this.hiddenChrome.push(node);
 			});
 		}
 	}
 
 	private restoreChrome(): void {
-		for (const item of this.hiddenChrome) {
-			if (item.display) item.el.style.display = item.display;
-			else item.el.style.removeProperty("display");
-		}
+		for (const el of this.hiddenChrome) el.removeClass("pg-chrome-hidden");
 		this.hiddenChrome.length = 0;
 	}
 
@@ -264,26 +267,15 @@ export class Lightbox {
 
 		const reserved = this.reservedHeight();
 		const available = Math.max(160, window.innerHeight - reserved);
-		if (landscape) {
-			img.style.width = "100%";
-			img.style.height = "auto";
-			img.style.maxWidth = "100%";
-			img.style.maxHeight = `${available}px`;
-			return;
-		}
-
-		const portraitCap = Math.min(window.innerHeight * (2 / 3), available);
-		img.style.width = "auto";
-		img.style.height = "auto";
-		img.style.maxWidth = "100%";
-		img.style.maxHeight = `${portraitCap}px`;
+		const maxHeight = landscape ? available : Math.min(window.innerHeight * (2 / 3), available);
+		overlay.setCssProps({ "--pg-photo-max-height": `${maxHeight}px` });
 	}
 
 	private reservedHeight(): number {
 		const top = this.topEl?.getBoundingClientRect().height ?? 60;
 		const counter = this.counterEl?.getBoundingClientRect().height ?? 28;
 		const strip = this.stripEl?.getBoundingClientRect().height ?? 68;
-		const styles = getComputedStyle(document.documentElement);
+		const styles = getComputedStyle((this.ownerDoc ?? activeDocument).documentElement);
 		const safeTop = Number.parseFloat(styles.getPropertyValue("--safe-area-inset-top")) || 0;
 		const safeBottom = Number.parseFloat(styles.getPropertyValue("--safe-area-inset-bottom")) || 0;
 		return top + counter + strip + safeTop + safeBottom + 16;
@@ -292,11 +284,7 @@ export class Lightbox {
 	private clearPhotoFit(): void {
 		this.overlay?.removeClass("is-landscape");
 		this.overlay?.removeClass("is-portrait");
-		if (!this.photoEl) return;
-		this.photoEl.style.width = "";
-		this.photoEl.style.height = "";
-		this.photoEl.style.maxWidth = "";
-		this.photoEl.style.maxHeight = "";
+		this.overlay?.setCssProps({ "--pg-photo-max-height": "" });
 	}
 
 	private drawDetails(): void {
@@ -359,7 +347,7 @@ export class Lightbox {
 		const thumbs = Array.from(this.stripEl.querySelectorAll(".pg-viewer-thumb"));
 		thumbs.forEach((thumb, index) => {
 			thumb.toggleClass("is-active", index === this.index);
-			if (index === this.index && thumb instanceof HTMLElement) {
+			if (index === this.index && thumb.instanceOf(HTMLElement)) {
 				thumb.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
 			}
 		});
@@ -404,7 +392,9 @@ export class Lightbox {
 
 	private applyTransform(): void {
 		if (!this.photoEl) return;
-		this.photoEl.style.transform = `translate(${this.panX}px, ${this.panY}px) scale(${this.scale})`;
+		this.photoEl.setCssStyles({
+			transform: `translate(${this.panX}px, ${this.panY}px) scale(${this.scale})`,
+		});
 		this.photoEl.toggleClass("is-zoomed", this.scale > 1.01);
 	}
 
@@ -417,7 +407,8 @@ export class Lightbox {
 	}
 
 	private onPointerDown(event: PointerEvent): void {
-		if (event.target instanceof Element && event.target.closest(".pg-viewer-original")) return;
+		const target = event.target as Node | null;
+		if (target?.instanceOf(Element) && target.closest(".pg-viewer-original")) return;
 		if (event.pointerType === "mouse" && event.button !== 0) return;
 		this.stageEl?.setPointerCapture(event.pointerId);
 		this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });

@@ -142,7 +142,7 @@ export class GalleryView extends ItemView {
 
 	private syncHeader(): void {
 		const title = this.containerEl.querySelector(".view-header-title");
-		if (title instanceof HTMLElement) title.setText(this.getDisplayText());
+		if (title?.instanceOf(HTMLElement)) title.setText(this.getDisplayText());
 	}
 
 	private persist(): void {
@@ -151,8 +151,10 @@ export class GalleryView extends ItemView {
 	}
 
 	private paintChrome(root: HTMLElement): void {
-		root.style.setProperty("--pg-thumb", `${this.thumbnailSize}px`);
-		root.style.setProperty("--pg-fit", this.fit);
+		root.setCssProps({
+			"--pg-thumb": `${this.thumbnailSize}px`,
+			"--pg-fit": this.fit,
+		});
 		root.dataset.layout = this.layout;
 		root.dataset.gap = this.gap;
 		root.toggleClass("pg-hide-captions", this.imagesOnly);
@@ -286,7 +288,7 @@ export class GalleryView extends ItemView {
 	}
 
 	private addSizeControl(parent: HTMLElement): void {
-		const wrap = parent.createEl("label", { cls: "pg-field" });
+		const wrap = parent.createEl("label", { cls: "pg-field pg-field-range" });
 		wrap.createSpan({ text: t("thumbSize") });
 		const input = wrap.createEl("input", {
 			attr: { type: "range", min: "80", max: "480", step: "10", value: String(this.thumbnailSize) },

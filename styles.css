@@ -158,9 +158,10 @@ body.pg-viewer-open {
 body.pg-viewer-open .view-header,
 body.pg-viewer-open .mobile-navbar,
 body.pg-viewer-open .workspace-tab-header-container,
-body.pg-viewer-open .status-bar {
-	display: none !important;
-	pointer-events: none !important;
+body.pg-viewer-open .status-bar,
+.pg-chrome-hidden {
+	display: none;
+	pointer-events: none;
 }
 
 .pg-viewer {
@@ -416,7 +417,7 @@ body.pg-viewer-open .status-bar {
 		flex: 1 1 calc(50% - 8px);
 	}
 
-	.pg-field:has(input[type="range"]) {
+	.pg-field-range {
 		flex: 1 1 100%;
 	}
 
@@ -636,11 +637,20 @@ body.is-phone .pg-hide-captions .pg-tile img {
 	width: auto;
 	height: auto;
 	max-width: 100%;
+	max-height: var(--pg-photo-max-height, 100%);
 	object-fit: contain;
 }
 
 .pg-viewer.is-compact.is-landscape .pg-viewer-image {
 	width: 100%;
+	height: auto;
+	max-width: 100%;
+}
+
+.pg-viewer.is-compact.is-portrait .pg-viewer-image {
+	width: auto;
+	height: auto;
+	max-width: 100%;
 }
 
 .pg-viewer.is-compact .pg-viewer-more {

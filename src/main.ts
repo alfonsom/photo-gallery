@@ -118,8 +118,8 @@ export default class PhotoGalleryPlugin extends Plugin {
 	}
 
 	private selectedExplorerPath(): string | null {
-		const focused = document.activeElement?.closest("[data-path]");
-		const highlighted = document.querySelector(".nav-folder.is-active > .nav-folder-title, .nav-file.is-active > .nav-file-title");
+		const focused = activeDocument.activeElement?.closest("[data-path]");
+		const highlighted = activeDocument.querySelector(".nav-folder.is-active > .nav-folder-title, .nav-file.is-active > .nav-file-title");
 		const node = focused ?? highlighted;
 		return node?.getAttribute("data-path") ?? null;
 	}
