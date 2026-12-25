@@ -140,8 +140,7 @@ export class Lightbox {
 		overlay.addEventListener("wheel", this.wheelHandler, { passive: false });
 		overlay.addEventListener("click", (event) => {
 			if (event.target === overlay) this.close();
-			const target = event.target as Node | null;
-			if (this.moreMenu && target?.instanceOf(Node) && !this.moreMenu.contains(target)) {
+			if (this.moreMenu && event.target instanceof Node && !this.moreMenu.contains(event.target)) {
 				const moreBtn = overlay.querySelector(".pg-viewer-mobile[aria-label='" + t("more") + "']");
 				if (event.target !== moreBtn) this.setMoreOpen(false);
 			}
@@ -210,7 +209,7 @@ export class Lightbox {
 		this.restoreChrome();
 		for (const selector of CHROME_SELECTORS) {
 			(this.ownerDoc ?? activeDocument).querySelectorAll(selector).forEach((node) => {
-				if (!node.instanceOf(HTMLElement)) return;
+				if (!(node instanceof HTMLElement)) return;
 				node.addClass("pg-chrome-hidden");
 				this.hiddenChrome.push(node);
 			});
@@ -347,7 +346,7 @@ export class Lightbox {
 		const thumbs = Array.from(this.stripEl.querySelectorAll(".pg-viewer-thumb"));
 		thumbs.forEach((thumb, index) => {
 			thumb.toggleClass("is-active", index === this.index);
-			if (index === this.index && thumb.instanceOf(HTMLElement)) {
+			if (index === this.index && thumb instanceof HTMLElement) {
 				thumb.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
 			}
 		});
@@ -407,8 +406,7 @@ export class Lightbox {
 	}
 
 	private onPointerDown(event: PointerEvent): void {
-		const target = event.target as Node | null;
-		if (target?.instanceOf(Element) && target.closest(".pg-viewer-original")) return;
+		if (event.target instanceof Element && event.target.closest(".pg-viewer-original")) return;
 		if (event.pointerType === "mouse" && event.button !== 0) return;
 		this.stageEl?.setPointerCapture(event.pointerId);
 		this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });

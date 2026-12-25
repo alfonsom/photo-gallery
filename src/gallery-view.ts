@@ -142,7 +142,7 @@ export class GalleryView extends ItemView {
 
 	private syncHeader(): void {
 		const title = this.containerEl.querySelector(".view-header-title");
-		if (title?.instanceOf(HTMLElement)) title.setText(this.getDisplayText());
+		if (title instanceof HTMLElement) title.setText(this.getDisplayText());
 	}
 
 	private persist(): void {
